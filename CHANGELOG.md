@@ -1,5 +1,11 @@
 # eslint-plugin-markdown-links
 
+## 0.10.0
+
+### Minor Changes
+
+- [#162](https://github.com/ota-meshi/eslint-plugin-markdown-links/pull/162) [`405c8df`](https://github.com/ota-meshi/eslint-plugin-markdown-links/commit/405c8df2c5e8ddd8ae858f88c4d5e9683f192042) Thanks [@dblock](https://github.com/dblock)! - Add support for [`@eslint/markdown`](https://github.com/eslint/markdown) v9 and raise the Node.js 22 floor to `^22.13.0` to match it.
+
 ## 0.9.1
 
 ### Patch Changes
