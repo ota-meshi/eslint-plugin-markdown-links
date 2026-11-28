@@ -69,7 +69,7 @@
     "undici": "^7.15.0"
   },
   "devDependencies": {
-    "@changesets/changelog-github": "^1.0.0",
+    "@changesets/changelog-github": "^2.0.0",
     "@changesets/cli": "^3.0.0",
     "@changesets/get-release-plan": "^5.0.0",
     "@eslint/core": "^1.0.0",
