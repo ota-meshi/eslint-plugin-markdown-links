@@ -1,18 +1,51 @@
-import type { Options, Result } from "./lib/check-url-resource-status.ts";
-import { checkUrlResourceStatus } from "./lib/check-url-resource-status.ts";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { LinkCheckResult } from "js-link-checker";
+import {
+  checkUrls as checkLinks,
+  FileStore,
+  RedirectLimitError,
+  RedirectLoopError,
+} from "js-link-checker";
 import { runAsWorker } from "synckit";
-import { getCached, writeCache } from "./lib/cache.ts";
-import { getFallbackUrl } from "./lib/get-fallback-url.ts";
+
+export type Options = {
+  checkAnchor: boolean;
+  maxRedirects: number;
+  maxRetries: number;
+  timeout: number;
+  NODE_TLS_REJECT_UNAUTHORIZED?: string;
+};
 
 export type Params = {
   urls: string[];
   checkUrlsOptions: Options;
 };
 
+export type ErrorResult = {
+  type: "error";
+  error:
+    | { type: "fetch"; message: string }
+    | { type: "response"; status: number }
+    | { type: "missing-anchor"; url: string; fragment: string }
+    | { type: "max-redirect"; redirects: number; maxRedirects: number }
+    | { type: "redirect-loop" }
+    | { type: "shared-declarative-refresh"; url: string };
+};
+
 export type UrlStatus = {
   url: string;
-  status: Result | { type: "ignored" } | { type: "fallback"; urls: string[] };
+  status: { type: "success" } | { type: "blocked" } | ErrorResult;
 };
+
+const TTL_FOR_SUCCESS = 1000 * 60 * 60 * 24; // 1day
+const TTL_FOR_BLOCKED = 1000 * 60 * 60; // 1hour
+
+const filename = fileURLToPath(import.meta.url);
+const dirname = path.dirname(filename);
+const CACHED_ROOT_PATH = path.join(dirname, "../.cached/js-link-checker");
+
+const store = new FileStore(CACHED_ROOT_PATH);
 
 runAsWorker(checkUrls);
 
@@ -20,85 +53,104 @@ runAsWorker(checkUrls);
  * Check if the given URLs are alive or not.
  */
 async function checkUrls(params: Params): Promise<UrlStatus[]> {
-  const checkUrlsOptions: Options = params.checkUrlsOptions;
-  const results = await Promise.all(
-    params.urls.map(
-      async (urlStr): Promise<UrlStatus> =>
-        (await checkFallbackUrl(urlStr, checkUrlsOptions)) ||
-        (await checkUrlWithCache(urlStr, checkUrlsOptions)),
-    ),
-  );
-
-  return results;
-}
-
-/**
- * Check if the fallback URL is alive.
- */
-async function checkFallbackUrl(
-  urlStr: string,
-  checkUrlsOptions: Options,
-): Promise<UrlStatus | null> {
-  const url = new URL(urlStr);
-  const fallbackUrls = getFallbackUrl(url);
-  if (!fallbackUrls.length) return null;
-
-  const fallbackResult = await Promise.all(
-    fallbackUrls.map((u) =>
-      checkUrlWithCache(u.url, checkUrlsOptions, u.headers),
-    ),
-  );
-
-  if (fallbackResult.some((r) => r.status.type === "error")) return null;
-  return {
-    url: urlStr,
-    status: {
-      type: "fallback",
-      urls: fallbackUrls.map((u) => u.url),
+  const options = params.checkUrlsOptions;
+  applyEnvironment(options);
+  const results = await checkLinks(params.urls, {
+    timeout: options.timeout,
+    maxRedirects: options.maxRedirects,
+    retries: options.maxRetries,
+    retryDelay: 1000,
+    retryBackoff: 2,
+    headers: {
+      accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     },
-  };
+    checkFragments: options.checkAnchor,
+    // Read every HTML page, so that the targets of meta refreshes are checked too.
+    followMetaRefresh: true,
+    cache: { ttl: TTL_FOR_SUCCESS, blockedTtl: TTL_FOR_BLOCKED, store },
+  });
+  return results.map((result) => ({
+    url: result.url,
+    status: toStatus(result, options),
+  }));
 }
 
 /**
- * Check if the given URL is alive.
+ * Convert a js-link-checker result to a status that can be passed to the rule.
  */
-async function checkUrlWithCache(
-  url: string,
-  checkUrlsOptions: Options,
-  headers?: Record<string, string> | null,
-): Promise<UrlStatus> {
-  const cached = await getCached(url, checkUrlsOptions);
-
-  if (cached) {
-    return cached;
+function toStatus(
+  result: LinkCheckResult,
+  options: Options,
+): UrlStatus["status"] {
+  if (result.state === "success" || result.state === "blocked") {
+    return { type: result.state };
   }
-
-  const result = await checkUrl(url, checkUrlsOptions, headers);
-
-  if (result.status.type !== "ignored") {
-    await writeCache(url, checkUrlsOptions, result);
-  }
-
-  return result;
+  return { type: "error", error: toError(result, options) };
 }
 
 /**
- * Check if the given URL is alive.
+ * Convert a js-link-checker failure or error to an error that the rule reports.
  */
-async function checkUrl(
-  url: string,
-  checkUrlsOptions: Options,
-  headers: Record<string, string> | null | undefined,
-): Promise<UrlStatus> {
-  if (!url.startsWith("http")) {
-    return { url, status: { type: "ignored" } };
+function toError(
+  result: LinkCheckResult,
+  options: Options,
+): ErrorResult["error"] {
+  if (result.state === "error") {
+    if (result.error instanceof RedirectLimitError) {
+      return {
+        type: "max-redirect",
+        redirects: result.redirects.length,
+        maxRedirects: options.maxRedirects,
+      };
+    }
+    if (result.error instanceof RedirectLoopError) {
+      return { type: "redirect-loop" };
+    }
+    return { type: "fetch", message: result.reason };
   }
-  return {
-    url,
-    status: await checkUrlResourceStatus(
-      new URL(url),
-      headers,
-      checkUrlsOptions,
-    ),
-  };
+  if (result.missingFragment !== undefined) {
+    return {
+      type: "missing-anchor",
+      url: result.resultUrl,
+      fragment: result.missingFragment,
+    };
+  }
+  if (result.invalidMetaRefresh !== undefined) {
+    return {
+      type: "shared-declarative-refresh",
+      url: result.invalidMetaRefresh,
+    };
+  }
+  return { type: "response", status: result.status ?? 0 };
+}
+
+/**
+ * Apply environment variables of the rule to the worker.
+ */
+function applyEnvironment(options: Options) {
+  /* eslint-disable no-process-env -- Apply environment variables. */
+  if (options.NODE_TLS_REJECT_UNAUTHORIZED === undefined) {
+    delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+  } else {
+    process.env.NODE_TLS_REJECT_UNAUTHORIZED =
+      options.NODE_TLS_REJECT_UNAUTHORIZED;
+  }
+  // js-link-checker uses the standard proxy environment variables. Also use the npm proxy configuration, as before.
+  if (!process.env.https_proxy && !process.env.HTTPS_PROXY) {
+    const proxy =
+      process.env.npm_config_https_proxy ??
+      process.env.http_proxy ??
+      process.env.HTTP_PROXY ??
+      process.env.npm_config_http_proxy;
+    if (proxy) process.env.HTTPS_PROXY = proxy;
+  }
+  if (!process.env.http_proxy && !process.env.HTTP_PROXY) {
+    const proxy =
+      process.env.npm_config_http_proxy ??
+      process.env.https_proxy ??
+      process.env.HTTPS_PROXY ??
+      process.env.npm_config_https_proxy;
+    if (proxy) process.env.HTTP_PROXY = proxy;
+  }
+  /* eslint-enable no-process-env -- Apply environment variables. */
 }

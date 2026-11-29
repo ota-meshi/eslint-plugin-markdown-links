@@ -30,6 +30,24 @@ Code:
 
 
 Test: no-dead-urls >> invalid
+Filename: tests/fixtures/rules/no-dead-urls/invalid/html-meta-refresh-input.md
+Language: markdown/gfm
+LanguageOptions:
+  frontmatter: yaml
+Plugins: unable to serialize
+
+Code:
+  1 | # HTML Meta Refresh: Missing Anchor After Refresh
+  2 |
+  3 | - [Git Branch Flow Conventions: はじめに](https://future-architect.github.io/coding-standards/documents/forGitBranch/git_branch_standards.html#はじめに)
+    |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ [1]
+  4 |
+
+[1] The anchor fragment '%E3%81%AF%E3%81%98%E3%82%81%E3%81%AB' in 'https://future-architect.github.io/coding-standards/documents/forGitBranch/git_branch_standards.html' was not found on the target page. Please update or remove the fragment as appropriate.
+---
+
+
+Test: no-dead-urls >> invalid
 Filename: tests/fixtures/rules/no-dead-urls/invalid/options/anchor-allowlist-input.md
 Language: markdown/gfm
 LanguageOptions:

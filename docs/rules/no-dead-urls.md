@@ -14,7 +14,13 @@ since: "v0.1.0"
 
 This rule checks external HTTP/HTTPS links in Markdown files and reports any that are dead or return error responses.
 
-This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its options are based on that library.
+This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its options are based on that library. Links are checked with [js-link-checker].
+
+- Links that respond with `401`, `403`, `429` or `999`, or that serve a bot challenge such as Cloudflare's, are treated as blocked rather than dead, and are not reported, because those servers refuse automated checks.
+- A host that responds with `429 Too Many Requests` is paused for its `Retry-After` delay before the link is checked again.
+- Anchor fragments are checked against `id` attributes and `<a name>` anchors, also with the `user-content-` prefix that GitHub adds. `#top` and empty fragments are always valid. Fragments are checked on the final page after redirects and `<meta http-equiv="refresh">` redirects.
+- Redirect loops, including `<meta http-equiv="refresh">` loops, are reported.
+- Successful and blocked results are cached on disk, for a day and an hour respectively. Each page is requested once, however many of its fragments are linked.
 
 <!-- eslint-skip -->
 
@@ -62,13 +68,17 @@ This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its opt
 - `checkAnchor` (type: `boolean`, default: `true`): Also check anchor fragments (the part after `#`) in URLs.
 - `allowedAnchors` (type: `Record<string, string>`, default: `{ "/./u": "/^:~:/u" }`): A mapping of URL patterns to anchor fragment patterns (both as strings or regular expressions). Any anchor fragment matching the pattern for the given URL will always be considered valid, even if not present on the target page. You can also use regular expression strings for both URL and fragment.
 - `maxRedirects` (type: `integer`, default: `5`): Maximum number of redirects to follow when checking a link.
-- `maxRetries` (type: `integer`, default: `1`): Maximum number of retry attempts for each link check.
-- `timeout` (type: `integer`, default: `3000`): Timeout in milliseconds for each link check.
+- `maxRetries` (type: `integer`, default: `1`): Maximum number of retry attempts for each link check after a timeout, a connection error, or a `408`, `425`, `500`, `502`, `503` or `504` response. Retries wait 1 second, then twice as long each time.
+- `timeout` (type: `integer`, default: `3000`): Timeout in milliseconds for each request, including reading the response body.
+- The `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `HTTP_PROXY` and `NO_PROXY` environment variables, and npm's proxy configuration, are used to connect through a proxy.
 
 ## 📚 Further Reading
 
 - [remark-lint-no-dead-urls] - A similar rule for Remark, which inspired this rule's implementation.
 
+- [js-link-checker] - The link checker that this rule uses.
+
+[js-link-checker]: https://github.com/dblock/js-link-checker
 [remark-lint-no-dead-urls]: https://github.com/remarkjs/remark-lint-no-dead-urls
 
 ## 👫 Related Rules

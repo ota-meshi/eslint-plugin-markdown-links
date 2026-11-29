@@ -99,6 +99,8 @@ export default createRule<
         "The anchor fragment '{{fragment}}' in '{{url}}' was not found on the target page. Please update or remove the fragment as appropriate.",
       overMaxRedirect:
         "The link '{{url}}' exceeded the maximum number of redirects (allowed: {{maxRedirects}}, actual: {{redirects}}). Please check if the URL is correct or if there is a redirect loop.",
+      redirectLoop:
+        "The link '{{url}}' redirects in a loop. Please check if the URL is correct.",
       invalidUrlInSharedDeclarativeRefresh:
         "The redirect destination '{{redirectUrl}}' (from '{{url}}') is invalid in a shared declarative refresh context. Please ensure the redirect URL is correct and accessible.",
     },
@@ -198,6 +200,12 @@ export default createRule<
                   maxRedirects: String(error.maxRedirects),
                   redirects: String(error.redirects),
                 },
+              });
+            } else if (error.type === "redirect-loop") {
+              context.report({
+                node,
+                messageId: "redirectLoop",
+                data: { url: result.url },
               });
             } else if (error.type === "shared-declarative-refresh") {
               context.report({
