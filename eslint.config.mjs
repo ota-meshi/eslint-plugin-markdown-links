@@ -187,6 +187,8 @@ export default defineConfig([
           allowedAnchors: {
             "https://eslint-online-playground.netlify.app/": "/.*/u",
           },
+          // Retry transient server errors, such as GitHub responding 503 to CI runners.
+          maxRetries: 3,
         },
       ],
     },

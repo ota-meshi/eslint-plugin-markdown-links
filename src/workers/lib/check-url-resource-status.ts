@@ -175,16 +175,7 @@ async function checkUrlResourceStatusInternal(
       // When the server says the client is wrong, we don’t try again.
       (response.status < 400 || response.status >= 500)
     ) {
-      return retry(
-        {
-          ...state,
-          // Reset retries if successful.
-          retries: 0,
-        },
-        url,
-        headers,
-        options,
-      );
+      return retry(state, url, headers, options);
     }
     return {
       type: "error",
