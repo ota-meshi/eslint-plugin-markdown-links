@@ -85,6 +85,25 @@ describe("no-dead-urls with a local server", () => {
     assert.deepStrictEqual(lint(["/challenge"]), []);
   });
 
+  it("reports blocked links with reportBlocked", () => {
+    assert.deepStrictEqual(lint(["/forbidden", "/challenge-reported"]), []);
+    const messages = lint(["/forbidden", "/challenge-reported"], {
+      reportBlocked: true,
+    });
+    assert.deepStrictEqual(
+      messages.map((m) => [m.line, m.messageId]),
+      [
+        [1, "blockedLink"],
+        [2, "blockedLink"],
+      ],
+    );
+    assert.match(messages[0].message, /\(status code '403'\)/u);
+    assert.match(
+      messages[1].message,
+      /\(Cloudflare challenge, status code '403'\)/u,
+    );
+  });
+
   it("sends at most two requests at a time to one host (#42)", async () => {
     assert.deepStrictEqual(
       lint([

@@ -57,7 +57,8 @@ This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its opt
       "allowedAnchors": { "/./": "/^:~:/" },
       "maxRedirects": 5,
       "maxRetries": 1,
-      "timeout": 3000
+      "timeout": 3000,
+      "reportBlocked": false
     }
   ]
 }
@@ -70,6 +71,7 @@ This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its opt
 - `maxRedirects` (type: `integer`, default: `5`): Maximum number of redirects to follow when checking a link.
 - `maxRetries` (type: `integer`, default: `1`): Maximum number of retry attempts for each link check after a timeout, a connection error, or a `408`, `425`, `500`, `502`, `503` or `504` response. Retries wait 1 second, then twice as long each time.
 - `timeout` (type: `integer`, default: `3000`): Timeout in milliseconds for each request, including reading the response body.
+- `reportBlocked` (type: `boolean`, default: `false`): Report links that could not be verified because the site blocked an automated request: a final `401`, `403`, `429` or `999` response, or a bot challenge such as Cloudflare's. By default these links are not reported, because such sites often block link checkers although the page exists.
 - Links are checked at most 10 at a time, with at most 2 requests at a time to one host.
 - The `https_proxy`, `HTTPS_PROXY`, `http_proxy`, `HTTP_PROXY` and `NO_PROXY` environment variables, and npm's proxy configuration, are used to connect through a proxy.
 

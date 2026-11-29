@@ -35,7 +35,10 @@ export type ErrorResult = {
 
 export type UrlStatus = {
   url: string;
-  status: { type: "success" } | { type: "blocked" } | ErrorResult;
+  status:
+    | { type: "success" }
+    | { type: "blocked"; status?: number; challenge?: string }
+    | ErrorResult;
 };
 
 const TTL_FOR_SUCCESS = 1000 * 60 * 60 * 24; // 1day
@@ -84,8 +87,15 @@ function toStatus(
   result: LinkCheckResult,
   options: Options,
 ): UrlStatus["status"] {
-  if (result.state === "success" || result.state === "blocked") {
-    return { type: result.state };
+  if (result.state === "success") {
+    return { type: "success" };
+  }
+  if (result.state === "blocked") {
+    return {
+      type: "blocked",
+      status: result.status,
+      challenge: result.challenge,
+    };
   }
   return { type: "error", error: toError(result, options) };
 }

@@ -35,6 +35,7 @@ export default createRule<
       maxRedirects?: number;
       maxRetries?: number;
       timeout?: number;
+      reportBlocked?: boolean;
     }?,
   ]
 >("no-dead-urls", {
@@ -86,6 +87,9 @@ export default createRule<
             type: "integer",
             minimum: 0,
           },
+          reportBlocked: {
+            type: "boolean",
+          },
         },
         additionalProperties: false,
       },
@@ -99,6 +103,8 @@ export default createRule<
         "The anchor fragment '{{fragment}}' in '{{url}}' was not found on the target page. Please update or remove the fragment as appropriate.",
       overMaxRedirect:
         "The link '{{url}}' exceeded the maximum number of redirects (allowed: {{maxRedirects}}, actual: {{redirects}}). Please check if the URL is correct or if there is a redirect loop.",
+      blockedLink:
+        "The link '{{url}}' could not be verified because the site blocked an automated request ({{detail}}). Please check it in a browser.",
       redirectLoop:
         "The link '{{url}}' redirects in a loop. Please check if the URL is correct.",
       invalidUrlInSharedDeclarativeRefresh:
@@ -117,6 +123,7 @@ export default createRule<
     const maxRedirects = options?.maxRedirects ?? 5;
     const maxRetries = options?.maxRetries ?? 1;
     const timeout = options?.timeout ?? 3000;
+    const reportBlocked = options?.reportBlocked ?? false;
 
     /**
      * Checks whether the given URL should be ignored.
@@ -152,6 +159,25 @@ export default createRule<
               process.env.NODE_TLS_REJECT_UNAUTHORIZED,
           },
         })) {
+          if (result.status.type === "blocked") {
+            if (reportBlocked) {
+              const { status, challenge } = result.status;
+              const detail = [
+                challenge && `${challenge} challenge`,
+                status !== undefined && `status code '${status}'`,
+              ]
+                .filter(Boolean)
+                .join(", ");
+              for (const node of links.get(result.url) ?? []) {
+                context.report({
+                  node,
+                  messageId: "blockedLink",
+                  data: { url: result.url, detail: detail || "blocked" },
+                });
+              }
+            }
+            continue;
+          }
           if (result.status.type !== "error") continue;
           const error = result.status.error;
           if (error.type === "missing-anchor") {

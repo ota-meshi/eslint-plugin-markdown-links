@@ -53,6 +53,7 @@ type MarkdownLinksNoDeadUrls = []|[{
   maxRedirects?: number
   maxRetries?: number
   timeout?: number
+  reportBlocked?: boolean
 }]
 // ----- markdown-links/no-missing-fragments -----
 type MarkdownLinksNoMissingFragments = []|[{

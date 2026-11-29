@@ -83,6 +83,9 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, html);
     }
     res.end(count === 1 ? "" : page);
+  } else if (route.startsWith("/forbidden")) {
+    res.writeHead(403, html);
+    res.end();
   } else if (route.startsWith("/challenge")) {
     res.writeHead(403, { ...html, "cf-mitigated": "challenge" });
     res.end("<html><body>Just a moment...</body></html>");
