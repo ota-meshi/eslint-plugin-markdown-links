@@ -85,6 +85,22 @@ describe("no-dead-urls with a local server", () => {
     assert.deepStrictEqual(lint(["/challenge"]), []);
   });
 
+  it("sends at most two requests at a time to one host (#42)", async () => {
+    assert.deepStrictEqual(
+      lint([
+        "/concurrent/1",
+        "/concurrent/2",
+        "/concurrent/3",
+        "/concurrent/4",
+        "/concurrent/5",
+        "/concurrent/6",
+      ]),
+      [],
+    );
+    const response = await fetch(`${base}/max-in-flight`);
+    assert.strictEqual(Number(await response.json()), 2);
+  });
+
   it("requests a page once for all of its fragments", async () => {
     assert.deepStrictEqual(
       lint(["/page-once#intro", "/page-once#legacy", "/page-once#install"]),

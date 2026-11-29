@@ -57,6 +57,8 @@ async function checkUrls(params: Params): Promise<UrlStatus[]> {
   applyEnvironment(options);
   const results = await checkLinks(params.urls, {
     timeout: options.timeout,
+    // Send at most two requests at a time to one host, so that documents with many links to a host are not rate-limited.
+    maxConcurrencyPerHost: 2,
     maxRedirects: options.maxRedirects,
     retries: options.maxRetries,
     retryDelay: 1000,
