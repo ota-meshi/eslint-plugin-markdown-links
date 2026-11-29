@@ -13,7 +13,7 @@
     "lib"
   ],
   "engines": {
-    "node": "^20.19.0 || ^22.13.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
     "build": "npm run build:tsdown",
@@ -60,18 +60,19 @@
     "eslint": ">=9.0.0"
   },
   "dependencies": {
-    "@mdit-vue/shared": "^3.0.2",
-    "entities": "^8.0.0",
-    "fast-content-type-parse": "^3.0.0",
+    "@mdit-vue/shared": "^4.0.0",
+    "entities": "^9.0.0",
+    "fast-content-type-parse": "^4.0.1",
     "github-slugger": "^2.0.0",
     "sdbm": "^3.0.0",
     "synckit": "^0.12.0",
-    "undici": "^7.15.0"
+    "undici": "^8.14.0"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.0",
     "@changesets/cli": "^3.0.0",
     "@changesets/get-release-plan": "^5.0.0",
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.3.0",
     "@eslint/core": "^1.0.0",
     "@eslint/markdown": "^9.0.0",
     "@ota-meshi/eslint-plugin": "^0.21.0",
@@ -93,7 +94,6 @@
     "eslint": "^10.1.0",
     "eslint-compat-utils": "^0.6.4",
     "eslint-config-prettier": "^10.1.1",
-    "@eslint-community/eslint-plugin-eslint-comments": "^4.3.0",
     "eslint-plugin-eslint-plugin": "^7.0.0",
     "eslint-plugin-jsdoc": "^65.0.0",
     "eslint-plugin-json-schema-validator": "^6.0.0",
