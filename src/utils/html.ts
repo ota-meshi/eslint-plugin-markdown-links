@@ -1,5 +1,4 @@
-import { EntityDecoder } from "entities";
-import { DecodingMode, htmlDecodeTree } from "entities/decode";
+import { DecodingMode, HtmlEntityDecoder } from "entities/decode";
 
 export type OpeningTag = {
   type: "opening-tag";
@@ -217,8 +216,7 @@ function parseAttrValue(raw: string): string {
     if (raw[codeOffset++] !== "&") return null;
 
     let entity = "";
-    const entityDecoder = new EntityDecoder(
-      htmlDecodeTree,
+    const entityDecoder = new HtmlEntityDecoder(
       (cp) => (entity += String.fromCodePoint(cp)),
     );
     entityDecoder.startEntity(DecodingMode.Attribute);
