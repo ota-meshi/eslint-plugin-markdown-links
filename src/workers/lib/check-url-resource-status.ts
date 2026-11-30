@@ -4,7 +4,8 @@
  * <https://github.com/wooorm/dead-or-alive/blob/main/license>
  */
 import { parse as contentTypeParse } from "fast-content-type-parse";
-import { ProxyAgent } from "undici";
+import type { Response } from "undici";
+import { fetch, ProxyAgent } from "undici";
 import type { OpeningTag } from "../../utils/html.ts";
 import { iterateAttrs, iterateHTMLTokens } from "../../utils/html.ts";
 import { sharedDeclarativeRefresh } from "./shared-declarative-refresh.ts";
@@ -106,7 +107,6 @@ async function checkUrlResourceStatusInternal(
     };
   }
 
-  // eslint-disable-next-line n/no-unsupported-features/node-builtins -- False positive in type annotation.
   let response: Response;
 
   try {
@@ -122,7 +122,6 @@ async function checkUrlResourceStatusInternal(
     // eslint-disable-next-line no-process-env -- Apply environment variables.
     process.env.NODE_TLS_REJECT_UNAUTHORIZED =
       options.NODE_TLS_REJECT_UNAUTHORIZED;
-    // eslint-disable-next-line n/no-unsupported-features/node-builtins -- Node.js 22.16+
     response = await fetch(url, {
       headers: {
         accept:
@@ -235,7 +234,6 @@ async function retry(
 async function handleTextHtml(
   state: States,
   url: URL,
-  // eslint-disable-next-line n/no-unsupported-features/node-builtins -- False positive in type annotation.
   response: Response,
   options: Options,
 ): Promise<Result> {
