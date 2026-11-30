@@ -1,5 +1,17 @@
 # eslint-plugin-markdown-links
 
+## 0.11.0
+
+### Minor Changes
+
+- [#165](https://github.com/ota-meshi/eslint-plugin-markdown-links/pull/165) [`986d39f`](https://github.com/ota-meshi/eslint-plugin-markdown-links/commit/986d39f53e0d3de3e7c662df3b672a4080b954ad) Thanks [@dblock](https://github.com/dblock)! - feat!: require Node.js `^22.19.0 || >=24.0.0`, dropping Node.js 20 (end-of-life) and Node.js 22 before 22.19, as required by `undici` v8
+
+### Patch Changes
+
+- [#164](https://github.com/ota-meshi/eslint-plugin-markdown-links/pull/164) [`618802c`](https://github.com/ota-meshi/eslint-plugin-markdown-links/commit/618802c1fd69d4eaf50605d3ab9734fd3d695a27) Thanks [@dblock](https://github.com/dblock)! - fix(no-dead-urls): stop retrying server errors after `maxRetries` attempts instead of retrying indefinitely when `maxRetries` is greater than 1
+
+- [#165](https://github.com/ota-meshi/eslint-plugin-markdown-links/pull/165) [`986d39f`](https://github.com/ota-meshi/eslint-plugin-markdown-links/commit/986d39f53e0d3de3e7c662df3b672a4080b954ad) Thanks [@dblock](https://github.com/dblock)! - fix(deps): update `entities` to v9, `@mdit-vue/shared` to v4, `fast-content-type-parse` to v4, and `undici` to v8
+
 ## 0.10.0
 
 ### Minor Changes
