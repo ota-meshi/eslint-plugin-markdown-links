@@ -34,6 +34,7 @@ export default createRule<
       checkAnchor?: boolean;
       maxRedirects?: number;
       maxRetries?: number;
+      maxConcurrencyPerHost?: number;
       timeout?: number;
     }?,
   ]
@@ -82,6 +83,10 @@ export default createRule<
             type: "integer",
             minimum: 0,
           },
+          maxConcurrencyPerHost: {
+            type: "integer",
+            minimum: 1,
+          },
           timeout: {
             type: "integer",
             minimum: 0,
@@ -114,6 +119,7 @@ export default createRule<
     const checkAnchor = options?.checkAnchor ?? true;
     const maxRedirects = options?.maxRedirects ?? 5;
     const maxRetries = options?.maxRetries ?? 1;
+    const maxConcurrencyPerHost = options?.maxConcurrencyPerHost ?? 2;
     const timeout = options?.timeout ?? 3000;
 
     /**
@@ -144,6 +150,7 @@ export default createRule<
             checkAnchor,
             maxRedirects,
             maxRetries,
+            maxConcurrencyPerHost,
             timeout,
             NODE_TLS_REJECT_UNAUTHORIZED:
               // eslint-disable-next-line no-process-env -- Pass environment variables to workers.

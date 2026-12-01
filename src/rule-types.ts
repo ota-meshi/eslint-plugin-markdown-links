@@ -52,6 +52,7 @@ type MarkdownLinksNoDeadUrls = []|[{
   checkAnchor?: boolean
   maxRedirects?: number
   maxRetries?: number
+  maxConcurrencyPerHost?: number
   timeout?: number
 }]
 // ----- markdown-links/no-missing-fragments -----
