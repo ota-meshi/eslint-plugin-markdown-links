@@ -62,7 +62,7 @@ This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its opt
 - `checkAnchor` (type: `boolean`, default: `true`): Also check anchor fragments (the part after `#`) in URLs.
 - `allowedAnchors` (type: `Record<string, string>`, default: `{ "/./u": "/^:~:/u" }`): A mapping of URL patterns to anchor fragment patterns (both as strings or regular expressions). Any anchor fragment matching the pattern for the given URL will always be considered valid, even if not present on the target page. You can also use regular expression strings for both URL and fragment.
 - `maxRedirects` (type: `integer`, default: `5`): Maximum number of redirects to follow when checking a link.
-- `maxRetries` (type: `integer`, default: `1`): Maximum number of retry attempts for each link check.
+- `maxRetries` (type: `integer`, default: `1`): Maximum number of retry attempts for each link check. Timeouts, connection errors, and 5xx responses are retried with a growing delay. 429 (Too Many Requests) responses are retried after the delay in their `Retry-After` header, unless it is longer than 60 seconds.
 - `timeout` (type: `integer`, default: `3000`): Timeout in milliseconds for each link check.
 
 ## 📚 Further Reading

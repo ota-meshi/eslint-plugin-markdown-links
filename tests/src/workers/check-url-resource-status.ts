@@ -7,6 +7,7 @@ describe("checkUrlResourceStatus", () => {
   let server: http.Server;
   let requests = 0;
   let statuses: number[] = [];
+  let retryAfter: string | null = null;
 
   /** Get a URL served by the local test server. */
   function serverUrl(): URL {
@@ -18,7 +19,10 @@ describe("checkUrlResourceStatus", () => {
     server = http.createServer((_req, res) => {
       const status = statuses[requests] ?? statuses[statuses.length - 1];
       requests++;
-      res.writeHead(status, { "content-type": "text/plain" });
+      res.writeHead(status, {
+        "content-type": "text/plain",
+        ...(status === 429 && retryAfter ? { "retry-after": retryAfter } : {}),
+      });
       res.end();
     });
     await new Promise<void>((resolve) => {
@@ -32,6 +36,7 @@ describe("checkUrlResourceStatus", () => {
 
   beforeEach(() => {
     requests = 0;
+    retryAfter = null;
   });
 
   const options = { checkAnchor: false, maxRedirects: 5, timeout: 3000 };
@@ -67,6 +72,44 @@ describe("checkUrlResourceStatus", () => {
       maxRetries: 2,
     });
     assert.strictEqual(result.type, "error");
+    assert.strictEqual(requests, 1);
+  });
+
+  it("retries a rate-limited link after its Retry-After delay", async () => {
+    statuses = [429, 200];
+    retryAfter = "1";
+    const started = Date.now();
+    const result = await checkUrlResourceStatus(serverUrl(), null, {
+      ...options,
+      maxRetries: 1,
+    });
+    assert.strictEqual(result.type, "success");
+    assert.strictEqual(requests, 2);
+    assert.ok(Date.now() - started >= 900);
+  });
+
+  it("retries a rate-limited link without Retry-After", async () => {
+    statuses = [429, 200];
+    const result = await checkUrlResourceStatus(serverUrl(), null, {
+      ...options,
+      maxRetries: 1,
+    });
+    assert.strictEqual(result.type, "success");
+    assert.strictEqual(requests, 2);
+  });
+
+  it("does not wait for a long Retry-After delay", async () => {
+    statuses = [429];
+    retryAfter = "3600";
+    const result = await checkUrlResourceStatus(serverUrl(), null, {
+      ...options,
+      maxRetries: 1,
+    });
+    assert.deepStrictEqual(result, {
+      type: "error",
+      error: { type: "response", status: 429 },
+      url: serverUrl().href,
+    });
     assert.strictEqual(requests, 1);
   });
 });

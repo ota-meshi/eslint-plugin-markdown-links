@@ -70,6 +70,23 @@ function getSleepMs(retries: number) {
 }
 
 /**
+ * The longest `Retry-After` delay to wait for before retrying a 429 response.
+ */
+const MAX_RETRY_AFTER_MS = 60 * 1000;
+
+/**
+ * Get the delay in milliseconds from a `Retry-After` header,
+ * given either in seconds or as an HTTP date.
+ */
+function getRetryAfterMs(response: Response): number | null {
+  const value = response.headers.get("retry-after")?.trim();
+  if (!value) return null;
+  if (/^\d+$/u.test(value)) return Number(value) * 1000;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
+}
+
+/**
  * Check if a URL is valid.
  */
 export async function checkUrlResourceStatus(
@@ -169,6 +186,13 @@ async function checkUrlResourceStatusInternal(
   }
 
   if (!response.ok) {
+    if (response.status === 429 && state.retries < options.maxRetries) {
+      // Too Many Requests: wait as long as the server asks, if it is not too long.
+      const retryAfterMs = getRetryAfterMs(response);
+      if (retryAfterMs == null || retryAfterMs <= MAX_RETRY_AFTER_MS) {
+        return retry(state, url, headers, options, retryAfterMs);
+      }
+    }
     if (
       state.retries < options.maxRetries &&
       // When the server says the client is wrong, we don’t try again.
@@ -211,11 +235,12 @@ async function retry(
   url: URL,
   headers: Record<string, string> | null | undefined,
   options: Options,
+  sleepMs?: number | null,
 ) {
   state.retries++;
 
   await new Promise(function (resolve) {
-    setTimeout(resolve, getSleepMs(state.retries));
+    setTimeout(resolve, sleepMs ?? getSleepMs(state.retries));
   });
 
   return checkUrlResourceStatusInternal(state, url, headers, options);
