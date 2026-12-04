@@ -15,7 +15,23 @@ describe("checkUrlResourceStatus", () => {
   }
 
   before(async () => {
-    server = http.createServer((_req, res) => {
+    server = http.createServer((req, res) => {
+      if (req.url === "/duplicate-content-type") {
+        requests++;
+        // Sent as two headers, which `fetch` joins with a comma.
+        res.setHeader("content-type", [
+          "text/html",
+          "text/html; charset=utf-8",
+        ]);
+        res.end("<!doctype html><title>Duplicate content-type</title>");
+        return;
+      }
+      if (req.url === "/never-ends") {
+        requests++;
+        res.writeHead(200, { "content-type": "text/html" });
+        res.write("<!doctype html><title>Never ends</title>");
+        return;
+      }
       const status = statuses[requests] ?? statuses[statuses.length - 1];
       requests++;
       res.writeHead(status, { "content-type": "text/plain" });
@@ -27,6 +43,7 @@ describe("checkUrlResourceStatus", () => {
   });
 
   after(async () => {
+    server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   });
 
@@ -68,6 +85,28 @@ describe("checkUrlResourceStatus", () => {
     });
     assert.strictEqual(result.type, "error");
     assert.strictEqual(requests, 1);
+  });
+
+  it("does not report a page with an invalid content-type", async () => {
+    const url = new URL("duplicate-content-type", serverUrl());
+    const result = await checkUrlResourceStatus(url, null, {
+      ...options,
+      maxRetries: 1,
+    });
+    assert.deepStrictEqual(result, { type: "success", url: url.href });
+    assert.strictEqual(requests, 1);
+  });
+
+  it("times out a page whose body never ends", async () => {
+    const url = new URL("never-ends", serverUrl());
+    const result = await checkUrlResourceStatus(url, null, {
+      ...options,
+      maxRetries: 1,
+      timeout: 500,
+    });
+    assert.strictEqual(result.type, "error");
+    assert.strictEqual(result.error.type, "fetch");
+    assert.strictEqual(requests, 2);
   });
 });
 
