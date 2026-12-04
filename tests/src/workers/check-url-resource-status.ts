@@ -15,7 +15,17 @@ describe("checkUrlResourceStatus", () => {
   }
 
   before(async () => {
-    server = http.createServer((_req, res) => {
+    server = http.createServer((req, res) => {
+      const refresh = /^\/refresh-(?<page>[ab])$/u.exec(String(req.url));
+      if (refresh) {
+        requests++;
+        const next = refresh.groups!.page === "a" ? "b" : "a";
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end(
+          `<meta http-equiv="refresh" content="0; url=/refresh-${next}">`,
+        );
+        return;
+      }
       const status = statuses[requests] ?? statuses[statuses.length - 1];
       requests++;
       res.writeHead(status, { "content-type": "text/plain" });
@@ -68,6 +78,20 @@ describe("checkUrlResourceStatus", () => {
     });
     assert.strictEqual(result.type, "error");
     assert.strictEqual(requests, 1);
+  });
+
+  it("stops following a meta refresh loop after maxRedirects", async () => {
+    const result = await checkUrlResourceStatus(
+      new URL("refresh-a", serverUrl()),
+      null,
+      { ...options, maxRetries: 0 },
+    );
+    assert.deepStrictEqual(result, {
+      type: "error",
+      error: { type: "max-redirect", redirects: 6, maxRedirects: 5 },
+      url: new URL("refresh-a", serverUrl()).href,
+    });
+    assert.strictEqual(requests, 6);
   });
 });
 
