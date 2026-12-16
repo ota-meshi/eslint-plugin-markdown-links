@@ -14,6 +14,7 @@ export type Options = {
   checkAnchor: boolean;
   maxRedirects: number;
   maxRetries: number;
+  maxConcurrencyPerHost: number;
   timeout: number;
   NODE_TLS_REJECT_UNAUTHORIZED?: string;
 };
@@ -69,6 +70,44 @@ function getSleepMs(retries: number) {
   return retries ** 3 * 1000;
 }
 
+type HostQueue = { active: number; waiting: (() => void)[] };
+const hostQueues = new Map<string, HostQueue>();
+
+/**
+ * Run a request to the given host once fewer than
+ * `maxConcurrencyPerHost` requests to it are running.
+ * Sending all links of a file to one host at once can make it respond
+ * with 503 (Service Unavailable) or 429 (Too Many Requests).
+ */
+async function withHostLimit<T>(
+  host: string,
+  maxConcurrencyPerHost: number,
+  request: () => Promise<T>,
+): Promise<T> {
+  let queue = hostQueues.get(host);
+  if (!queue) {
+    queue = { active: 0, waiting: [] };
+    hostQueues.set(host, queue);
+  }
+  const hostQueue = queue;
+  if (hostQueue.active < maxConcurrencyPerHost) {
+    hostQueue.active++;
+  } else {
+    // Wait for a running request to hand over its slot.
+    await new Promise<void>((resolve) => hostQueue.waiting.push(resolve));
+  }
+  try {
+    return await request();
+  } finally {
+    const next = hostQueue.waiting.shift();
+    if (next) {
+      next();
+    } else if (--hostQueue.active === 0) {
+      hostQueues.delete(host);
+    }
+  }
+}
+
 /**
  * Check if a URL is valid.
  */
@@ -110,31 +149,40 @@ async function checkUrlResourceStatusInternal(
   let response: Response;
 
   try {
-    // Create a manually abortable fetch,
-    // instead of `AbortSignal.timeout(state.timeout)`.
-    // This way we only abort slow requests; not the other work.
-    const controller = new AbortController();
-    const timeoutTimeoutId = setTimeout(() => {
-      controller.abort();
-    }, options.timeout);
+    response = await withHostLimit(
+      url.host,
+      options.maxConcurrencyPerHost,
+      async () => {
+        // Create a manually abortable fetch,
+        // instead of `AbortSignal.timeout(state.timeout)`.
+        // This way we only abort slow requests; not the other work.
+        // The timeout starts once the request may be sent to the host.
+        const controller = new AbortController();
+        const timeoutTimeoutId = setTimeout(() => {
+          controller.abort();
+        }, options.timeout);
 
-    const agent = autoProxyAgent();
-    // eslint-disable-next-line no-process-env -- Apply environment variables.
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED =
-      options.NODE_TLS_REJECT_UNAUTHORIZED;
-    response = await fetch(url, {
-      headers: {
-        accept:
-          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        ...headers,
+        try {
+          const agent = autoProxyAgent();
+          // eslint-disable-next-line no-process-env -- Apply environment variables.
+          process.env.NODE_TLS_REJECT_UNAUTHORIZED =
+            options.NODE_TLS_REJECT_UNAUTHORIZED;
+          return await fetch(url, {
+            headers: {
+              accept:
+                "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              ...headers,
+            },
+            method: "GET",
+            redirect: "manual",
+            signal: controller.signal,
+            ...(agent ? { dispatcher: agent } : {}),
+          });
+        } finally {
+          clearTimeout(timeoutTimeoutId);
+        }
       },
-      method: "GET",
-      redirect: "manual",
-      signal: controller.signal,
-      ...(agent ? { dispatcher: agent } : {}),
-    });
-
-    clearTimeout(timeoutTimeoutId);
+    );
   } catch (error) {
     if (state.retries < options.maxRetries)
       return retry(state, url, headers, options);

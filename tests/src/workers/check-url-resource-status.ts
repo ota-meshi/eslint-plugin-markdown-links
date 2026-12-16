@@ -7,6 +7,8 @@ describe("checkUrlResourceStatus", () => {
   let server: http.Server;
   let requests = 0;
   let statuses: number[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
 
   /** Get a URL served by the local test server. */
   function serverUrl(): URL {
@@ -15,7 +17,18 @@ describe("checkUrlResourceStatus", () => {
   }
 
   before(async () => {
-    server = http.createServer((_req, res) => {
+    server = http.createServer((req, res) => {
+      if (req.url?.startsWith("/slow")) {
+        requests++;
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        setTimeout(() => {
+          inFlight--;
+          res.writeHead(200, { "content-type": "text/plain" });
+          res.end();
+        }, 100);
+        return;
+      }
       const status = statuses[requests] ?? statuses[statuses.length - 1];
       requests++;
       res.writeHead(status, { "content-type": "text/plain" });
@@ -32,9 +45,15 @@ describe("checkUrlResourceStatus", () => {
 
   beforeEach(() => {
     requests = 0;
+    maxInFlight = 0;
   });
 
-  const options = { checkAnchor: false, maxRedirects: 5, timeout: 3000 };
+  const options = {
+    checkAnchor: false,
+    maxRedirects: 5,
+    maxConcurrencyPerHost: 2,
+    timeout: 3000,
+  };
 
   it("retries a server error and succeeds", async () => {
     statuses = [503, 200];
@@ -68,6 +87,28 @@ describe("checkUrlResourceStatus", () => {
     });
     assert.strictEqual(result.type, "error");
     assert.strictEqual(requests, 1);
+  });
+
+  [1, 2, 3].forEach((maxConcurrencyPerHost) => {
+    it(`limits requests to one host with maxConcurrencyPerHost: ${maxConcurrencyPerHost}`, async () => {
+      const results = await Promise.all(
+        [1, 2, 3, 4, 5, 6].map((n) =>
+          checkUrlResourceStatus(new URL(`slow/${n}`, serverUrl()), null, {
+            ...options,
+            maxRetries: 0,
+            maxConcurrencyPerHost,
+            // Waiting for a slot does not count toward the timeout.
+            timeout: 250,
+          }),
+        ),
+      );
+      assert.deepStrictEqual(
+        results.map((result) => result.type),
+        ["success", "success", "success", "success", "success", "success"],
+      );
+      assert.strictEqual(requests, 6);
+      assert.strictEqual(maxInFlight, maxConcurrencyPerHost);
+    });
   });
 });
 
@@ -115,7 +156,13 @@ describe("checkUrlResourceStatus with a proxy", () => {
     const result = await checkUrlResourceStatus(
       new URL("http://example.test/"),
       null,
-      { checkAnchor: false, maxRedirects: 5, maxRetries: 0, timeout: 3000 },
+      {
+        checkAnchor: false,
+        maxRedirects: 5,
+        maxRetries: 0,
+        maxConcurrencyPerHost: 2,
+        timeout: 3000,
+      },
     );
     assert.deepStrictEqual(result, {
       type: "success",

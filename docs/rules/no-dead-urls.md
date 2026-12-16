@@ -51,6 +51,7 @@ This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its opt
       "allowedAnchors": { "/./": "/^:~:/" },
       "maxRedirects": 5,
       "maxRetries": 1,
+      "maxConcurrencyPerHost": 2,
       "timeout": 3000
     }
   ]
@@ -63,6 +64,7 @@ This rule is heavily inspired by [remark-lint-no-dead-urls], and many of its opt
 - `allowedAnchors` (type: `Record<string, string>`, default: `{ "/./u": "/^:~:/u" }`): A mapping of URL patterns to anchor fragment patterns (both as strings or regular expressions). Any anchor fragment matching the pattern for the given URL will always be considered valid, even if not present on the target page. You can also use regular expression strings for both URL and fragment.
 - `maxRedirects` (type: `integer`, default: `5`): Maximum number of redirects to follow when checking a link.
 - `maxRetries` (type: `integer`, default: `1`): Maximum number of retry attempts for each link check.
+- `maxConcurrencyPerHost` (type: `integer`, default: `2`): Maximum number of requests sent to one host at a time, so that a file with many links to one site does not get throttled by it. Waiting for a request to that host to finish does not count toward `timeout`.
 - `timeout` (type: `integer`, default: `3000`): Timeout in milliseconds for each link check.
 
 ## 📚 Further Reading
