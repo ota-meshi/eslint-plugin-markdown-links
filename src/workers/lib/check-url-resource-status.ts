@@ -153,7 +153,7 @@ async function checkUrlResourceStatusInternal(
     const location = response.headers.get("location");
 
     if (location) {
-      const redirect = new URL(location, url);
+      const redirect = withFragment(new URL(location, url), url);
       state.redirects++;
       return checkUrlResourceStatusInternal(
         {
@@ -201,6 +201,17 @@ async function checkUrlResourceStatusInternal(
     type: "success",
     url: url.href,
   };
+}
+
+/**
+ * Keep the fragment of the original URL on an HTTP redirect target without
+ * one, as browsers do, so that the fragment is checked on the final page.
+ */
+function withFragment(target: URL, from: URL): URL {
+  if (target.hash || !from.hash) return target;
+  const result = new URL(target);
+  result.hash = from.hash;
+  return result;
 }
 
 /**
