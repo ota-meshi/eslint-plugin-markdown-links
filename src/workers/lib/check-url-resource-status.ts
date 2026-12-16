@@ -275,6 +275,8 @@ async function handleTextHtml(
           url: url.href,
         };
       }
+      // A refresh counts as a redirect, so that a refresh loop ends.
+      state.redirects++;
       return checkUrlResourceStatusInternal(state, redirect.url, null, options);
     }
   }
