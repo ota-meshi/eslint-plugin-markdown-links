@@ -3,7 +3,7 @@
  * Portions of the code are licensed under MIT (Titus Wormer <tituswormer@gmail.com>).
  * <https://github.com/wooorm/dead-or-alive/blob/main/license>
  */
-import { parse as contentTypeParse } from "fast-content-type-parse";
+import { safeParse as contentTypeParse } from "fast-content-type-parse";
 import type { Response } from "undici";
 import { fetch, ProxyAgent } from "undici";
 import type { OpeningTag } from "../../utils/html.ts";
@@ -108,16 +108,17 @@ async function checkUrlResourceStatusInternal(
   }
 
   let response: Response;
+  let html: string | null = null;
+
+  // Create a manually abortable fetch,
+  // instead of `AbortSignal.timeout(state.timeout)`.
+  // This way we only abort slow requests; not the other work.
+  const controller = new AbortController();
+  const timeoutTimeoutId = setTimeout(() => {
+    controller.abort();
+  }, options.timeout);
 
   try {
-    // Create a manually abortable fetch,
-    // instead of `AbortSignal.timeout(state.timeout)`.
-    // This way we only abort slow requests; not the other work.
-    const controller = new AbortController();
-    const timeoutTimeoutId = setTimeout(() => {
-      controller.abort();
-    }, options.timeout);
-
     const agent = autoProxyAgent();
     // eslint-disable-next-line no-process-env -- Apply environment variables.
     process.env.NODE_TLS_REJECT_UNAUTHORIZED =
@@ -134,7 +135,11 @@ async function checkUrlResourceStatusInternal(
       ...(agent ? { dispatcher: agent } : {}),
     });
 
-    clearTimeout(timeoutTimeoutId);
+    if (response.ok && isTextHtml(response)) {
+      // Read the body before the timeout is cleared,
+      // so that a body that never ends also times out.
+      html = await response.text();
+    }
   } catch (error) {
     if (state.retries < options.maxRetries)
       return retry(state, url, headers, options);
@@ -147,6 +152,8 @@ async function checkUrlResourceStatusInternal(
       },
       url: url.href,
     };
+  } finally {
+    clearTimeout(timeoutTimeoutId);
   }
 
   if (response.status >= 300 && response.status < 400) {
@@ -186,21 +193,28 @@ async function checkUrlResourceStatusInternal(
     };
   }
 
-  // Note: defaulting to HTML might not be great?
-  const contentType = response.headers.get("content-type") || undefined;
-
-  if (contentType) {
-    const type = contentTypeParse(contentType);
-
-    if (type.type === "text/html") {
-      return handleTextHtml(state, url, response, options);
-    }
+  if (html != null) {
+    return handleTextHtml(state, url, response, html, options);
   }
 
   return {
     type: "success",
     url: url.href,
   };
+}
+
+/**
+ * Check if the response is HTML.
+ */
+function isTextHtml(response: Response): boolean {
+  // Note: defaulting to HTML might not be great?
+  // An invalid `content-type`, such as one sent twice, is not HTML,
+  // and does not make the request fail.
+  const contentType = response.headers.get("content-type") || undefined;
+
+  return Boolean(
+    contentType && contentTypeParse(contentType).type === "text/html",
+  );
 }
 
 /**
@@ -235,9 +249,9 @@ async function handleTextHtml(
   state: States,
   url: URL,
   response: Response,
+  text: string,
   options: Options,
 ): Promise<Result> {
-  const text = await response.text();
   const openingTags: OpeningTag[] = [];
 
   for (const token of iterateHTMLTokens(text)) {
